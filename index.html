@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#191919">
+<title>生活手帳</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* All colour variables (--bg --card --line --text --mute --blue --brown --gold --green --plum --grey --field --nav --hl --danger)
+   are set by applyTheme() from the THEMES table in the script. */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+#top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#top h1{margin:0;font-size:20px;flex:1}
+#view,#top{max-width:600px;margin-inline:auto}
+#view{padding:12px 16px}
+.icon{background:none;border:0;min-width:44px;min-height:44px;font-size:20px;border-radius:8px}
+.icon:active,.ghost:active{background:var(--grey)}
+
+#tabs{position:fixed;inset:auto 0 0 0;z-index:5;display:flex;justify-content:center;background:var(--nav);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;max-width:120px;min-height:60px;background:none;border:0;color:var(--mute);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#tabs button span{font-size:20px;filter:grayscale(1) opacity(.6)}
+#tabs button[aria-current=page]{color:var(--text);font-weight:600}
+#tabs button[aria-current=page] span{filter:none}
+
+.card{background:var(--card);border-radius:10px;padding:10px 12px 12px;margin-bottom:14px}
+.bar{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border-radius:5px;font-size:15px;font-weight:600;letter-spacing:.04em;background:var(--c,var(--grey))}
+.bar .count{margin-left:auto;font-weight:400;color:var(--mute);font-size:13px;letter-spacing:0}
+.bar input{flex:1;min-width:0}
+.ghost{background:none;border:0;color:var(--mute);font-size:13px;min-height:32px;padding:0 8px;border-radius:6px;letter-spacing:0;font-weight:400}
+.link{background:none;border:0;color:var(--blue);padding:10px 0 0;font-size:14px;text-align:left}
+.btn{background:var(--grey);border:0;border-radius:8px;min-height:44px;padding:0 16px}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.danger{color:var(--danger)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mute,small{color:var(--mute)}
+small{font-size:12px}
+
+input[type=text],input[type=number],input[type=date],textarea,select{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+textarea{resize:vertical;min-height:72px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue);flex:none;margin:0}
+
+.checks,.bullets{list-style:none;margin:0;padding:0}
+.checks li{display:flex;align-items:center;gap:6px;min-height:44px}
+.checks label{flex:1;display:flex;align-items:center;gap:12px;min-height:44px;min-width:0}
+.checks label span{overflow-wrap:anywhere}
+.checks li.done label span{text-decoration:line-through;color:var(--mute)}
+.x{background:none;border:0;color:var(--mute);min-width:40px;min-height:40px;border-radius:6px}
+.bullets li{display:flex;align-items:center;gap:6px;min-height:36px;padding-left:4px}
+.bullets li::before{content:"•";color:var(--mute);margin-right:6px}
+.bullets li span{flex:1;overflow-wrap:anywhere}
+.add{display:flex;gap:8px;margin-top:6px}
+.add input{flex:1}
+.add button{min-width:44px;background:var(--grey);border:0;border-radius:8px;font-size:20px}
+.empty{color:var(--mute);text-align:center;padding:28px 8px}
+
+.nav{display:flex;align-items:center;gap:4px;margin-bottom:12px}
+.nav .label{flex:1;text-align:center;font-weight:600;background:none;border:0;min-height:44px;border-radius:8px}
+.nav .label small{display:block;font-weight:400}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--grey);color:var(--text);font-weight:400}
+.seg{display:flex;background:var(--field);border-radius:9px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;min-height:38px;border:0;background:none;border-radius:7px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--grey);color:var(--text);font-weight:600}
+
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chips button{background:var(--field);border:1px solid var(--line);border-radius:10px;min-height:62px;padding:4px 2px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.chips button b{font-size:20px;font-weight:400}
+.chips button[aria-pressed=true]{background:color-mix(in srgb,var(--blue) 28%,var(--card));border-color:var(--blue)}
+.field{display:block;margin-top:10px;font-size:13px;color:var(--mute)}
+.field>*{margin-top:4px;font-size:16px;color:var(--text)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts button{background:var(--field);border:1px solid var(--line);border-radius:99px;min-height:40px;padding:0 14px}
+.opts button[aria-pressed=true]{border-color:var(--text)}
+.opts .mood{font-size:22px;padding:0 10px}
+.s-start[aria-pressed=true],.tag.s-start{background:#6b2f4d;color:#fff}
+.s-end[aria-pressed=true],.tag.s-end{background:#2b593f;color:#fff}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:3px}
+
+.hstat{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.hstat:first-of-type{border-top:0}
+.hstat .em{font-size:22px;width:28px;text-align:center}
+.hstat small{display:block}
+.hstat .num{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.pbar{height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--blue);border-radius:3px}
+.gridwrap{overflow:auto;max-height:calc(100dvh - 200px)}   /* own scroll box so the header row and date column stay pinned */
+.grid{border-collapse:collapse;width:100%}
+.grid th,.grid td{text-align:center;padding:0;height:40px;min-width:32px;border-bottom:1px solid var(--line)}
+.grid thead th{font-size:18px;font-weight:400;padding:4px 0;position:sticky;top:0;z-index:1;background:var(--card)}
+.grid thead th:first-child{left:0;z-index:2}
+.grid thead small{display:block;font-size:10px}
+.grid tbody th{position:sticky;left:0;background:var(--card);min-width:50px}
+.grid tbody th button{background:none;border:0;width:100%;height:40px;padding:0;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.grid tr.now th,.grid tr.now td{background:var(--hl)}
+.grid tr.now th button{color:var(--blue);font-weight:700}
+
+.book{display:block;width:100%;text-align:left;border:0}
+.book h3{margin:0 0 2px;font-size:16px}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:4px;background:var(--grey);margin:6px 4px 0 0}
+.t1,.t2,.t3,.t4{color:#fff}.t1{background:#89632a}.t2{background:#6e3630}.t3{background:#854c1d}.t4{background:#2b593f}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.filters{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px}
+.filters button{flex:none;background:var(--field);border:1px solid var(--line);border-radius:99px;min-height:36px;padding:0 12px;font-size:14px;color:var(--mute)}
+.filters button[aria-pressed=true]{color:var(--text);border-color:var(--text)}
+.dayrow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);min-height:48px;text-align:left}
+.dayrow:first-child{border-top:0}
+.dayrow b{width:88px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.quote{font-style:italic;border-left:3px solid var(--gold);padding-left:10px;margin:6px 0;white-space:pre-line}
+.month{color:var(--mute);font-size:13px;margin:18px 0 8px;letter-spacing:.08em}
+
+dialog{border:0;padding:0;background:var(--card);color:var(--text);width:100%;max-width:600px;max-height:88dvh;margin:auto auto 0;border-radius:16px 16px 0 0}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+#sheetBody{padding:8px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;max-height:88dvh}
+.shead{display:flex;align-items:center;position:sticky;top:-8px;background:var(--card);padding:6px 0;z-index:1}
+.shead h2{flex:1;margin:0;font-size:18px}
+.trow{border-top:1px solid var(--line);padding:10px 0}
+.days{display:flex;gap:4px;margin-top:8px}
+.days button{flex:1;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--mute);padding:0}
+.days button[aria-pressed=true]{background:var(--gold);color:var(--text);border-color:transparent}
+.timers{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.timer{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.tname{background:none;border:0;padding:0;text-align:left;font-weight:600;min-height:40px;overflow-wrap:anywhere}
+.tline{margin:0 0 6px;font-size:13px;color:var(--mute);flex:1}
+.tline.soon{color:#d69a2d;font-weight:600}
+.tline.over{color:var(--danger);font-weight:600}
+.btn.small{min-height:40px;padding:0 12px;font-size:14px;align-self:flex-start}
+.sub{font-size:13px;font-weight:400;color:var(--mute);margin:12px 0 6px}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.themes button{border:1px solid;border-radius:10px;min-height:76px;padding:8px 4px;font-size:13px}
+.themes button[aria-pressed=true]{box-shadow:0 0 0 3px var(--blue)}
+.themes i{display:flex;justify-content:center;gap:5px;padding:7px;border-radius:6px;margin:0 6px 6px}
+.themes b{width:12px;height:12px;border-radius:50%}
+.menu{display:grid;gap:8px;margin-top:8px}
+.menu .btn{text-align:left}
+</style>
+</head>
+<body>
+<header id="top"><h1 id="title"></h1><button class="icon" data-a="sheet" data-type="settings" aria-label="設定">⚙</button></header>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-a="tab" data-v="today"><span>📅</span>今日</button>
+  <button data-a="tab" data-v="habits"><span>✅</span>習慣</button>
+  <button data-a="tab" data-v="goals"><span>🎯</span>目標</button>
+  <button data-a="tab" data-v="timers"><span>⏳</span>小事</button>
+  <button data-a="tab" data-v="books"><span>📚</span>閱讀</button>
+  <button data-a="tab" data-v="review"><span>🙏</span>感恩</button>
+</nav>
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+
+<script>
+'use strict';
+// ---------- helpers ----------
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const TODAY=()=>iso(new Date());
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const monday=s=>addDays(s,-((parse(s).getDay()+6)%7));           // weeks start on Monday
+const dim=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
+const addMonths=(ym,n)=>{const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return`${d.getFullYear()}-${pad(d.getMonth()+1)}`};
+const WD='日一二三四五六';
+const md=s=>`${+s.slice(5,7)}月${+s.slice(8)}日`;
+
+// ---------- data ----------
+const KEY='lifebook.v1';
+const WEEKDAYS=[1,2,3,4,5], T=(text,days)=>({id:uid(),text,days});
+const DEFAULT=()=>({
+  habits:[
+    {id:'h1',emoji:'💊',name:'保健',how:'每天早上空腹吃白燕 / SUPP'},
+    {id:'h2',emoji:'🥤',name:'喝水',how:'每天喝 2000 ml 以上'},
+    {id:'h3',emoji:'🏃',name:'運動',how:'每週 2 次運動',perMonth:8},
+    {id:'h4',emoji:'🧴',name:'護膚',how:'每天至少進行 1 項護膚程序'},
+    {id:'h5',emoji:'📖',name:'閱讀',how:'每天至少閱讀 5 分鐘讀物'},
+    {id:'h6',emoji:'🧘',name:'冥想',how:''},
+    {id:'h7',emoji:'🦋',name:'汁汁',how:''},
+    {id:'h8',emoji:'🦶',name:'浸腳',how:''},
+  ],
+  tpl:{
+    d:[
+      T('處理 hk50ft / GOLD / NAS100FT',WEEKDAYS),T('預測 hk50ft / GOLD / NAS100FT',[6]),
+      T('睇正股／基金',WEEKDAYS),T('做 replay',[1,2,3,4,5,6]),
+      T('提早起床後 冥想 10mins',[0,1,2,3,4,5,6]),T('提早起床後 讀書 10mins',[0,1,2,3,4,5,6]),T('提早起床後 帶氧 20mins',[0,1,2,3,4,5,6]),
+      T('複盤 + 感恩日',[0]),T('預制下星期行程曆',[0]),T('預測股市／期貨走勢',[0]),
+      T('update google calendar',[0,1,2,3,4,5,6]),T('google AI lesson 10mins',[0,1,2,3,4,5,6]),
+      T('剪 elderly 片',WEEKDAYS),T('做每日複盤',WEEKDAYS),T('複盤、整合、分析 ig',[0]),
+    ],
+    wo:[T('每週 7 次個股重播練習分析'),T('每週 1 次 感恩日 及 自我複盤')],
+    w:[T('每週 2 次 GYM')],
+    m:[T('每月 10 日：整理帳簿'),T('每月 1 次 T.O.P facial'),T('每月 1 次 new beauty facial'),T('每月 1 次 Miagnes Body'),T('每月 閱讀 1 本書'),T('每月至少 1 次 分析個股')],
+  },
+  lists:{},   // 'd:2026-11-11' | 'w:<monday>' | 'wo:<monday>' | 'm:2026-11' -> [{id,text,done}]
+  days:{},    // '2026-11-11' -> {habits:{id:true},treatment,status,mood,quote,grat:[]}
+  goals:{[new Date().getFullYear()]:[
+    ['生活',[]],['職涯',['保持 trading／replay 習慣']],['習慣 ＆ 學習',['考車牌','學 snowboard','學騎馬']],['關係',[]],['娛樂',[]],
+    ['健康',['每週 2 次運動','每週 1 次感恩日 及 自我複盤']],
+    ['進修',['每月 1 本讀物（共 12 本）','每週 1 次聽心靈、讀書相關的 PODCAST（共 52 次）']],
+    ['修為',['忌興奮：贏錢後忌亂買','忌絕望：蝕錢時忌心浮氣燥、不知所措','忌貪婪：不停追高不平倉','忌恐懼：每次入市不受其他雜音影響','忌後悔：岩邊早走、錯邊唔走','忌固執：勇敢承認自己的出入位置有問題','忌憤怒：報復式加注','忌自大：過份自信忽略風險','嘉許自己每天都比昨天進步的地方','視為進步的踏腳石、不斷複盤','對世界事物保持好奇、不斷學習新事物','保持「虛空」、打破對自我的框架']],
+  ].map(([name,items])=>({id:uid(),name,items:items.map(text=>({id:uid(),text,done:false}))}))},
+  books:[],   // {id,title,author,cat,status,rating,finished,note}
+  theme:'coffee',
+  // 生活小事: {id,name,cat,start,every,due,history}. every = repeat every N days, due = fixed next date (wins over every);
+  // neither = count-up ("N days since"). start = last done date, history = dates marked done.
+  timers:[['換 Brita 濾水壺濾心','廚房',42],['更換電動牙刷刷頭','浴室',90],['清洗美妝蛋','化妝包',30],['清洗刷具 - 粉底刷','化妝包',15],
+    ['洗衣機 - 清潔','洗衣機',180],['更換主臥室床單','臥室',45],['刷廁所','浴室',0]]
+    .map(([name,cat,every])=>({id:uid(),name,cat,start:TODAY(),every:every||'',due:'',history:[]})),
+});
+const daysBetween=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function timerInfo(t,today=TODAY()){
+  const due=t.due||(t.every?addDays(t.start,+t.every):'');
+  return due?{due,left:daysBetween(today,due)}:{since:daysBetween(t.start,today)};
+}
+const TV=(bg,card,line,text,mute,blue,brown,gold,green,plum,grey,field,nav,hl,danger)=>({bg,card,line,text,mute,blue,brown,gold,green,plum,grey,field,nav,hl,danger});
+const THEMES={
+  coffee:  {name:'咖啡深色',v:TV('#191919','#202020','#303030','#e3e2e0','#9b9a97','#2383e2','#4a3122','#4d4022','#243d30','#4a2538','#373737','#262626','#1c1c1c','#2a2a2a','#ff8a80')},
+  midnight:{name:'午夜藍',  v:TV('#0f1420','#171d2c','#283044','#e1e6f0','#8d97ab','#5b9dff','#2b3a5c','#3b3566','#1f4048','#47305a','#2a3348','#1c2333','#121826','#212a3d','#ff8a80')},
+  forest:  {name:'森林綠',  v:TV('#121a16','#19231e','#2a3830','#e2e8e3','#92a399','#4cbf8a','#3d3a22','#4a4a22','#24503a','#3f3044','#2c3a33','#1e2a24','#151e19','#233029','#ff8a80')},
+  latte:   {name:'奶茶淺色',light:true,v:TV('#f5efe6','#fffaf2','#e3d8c8','#3b2f25','#8a7a6a','#a0622d','#ead3bd','#f0e0b0','#d5e5cc','#edd0d8','#e9dfd0','#f7f0e4','#fbf5ec','#f1e6d6','#c0392b')},
+  sakura:  {name:'櫻花粉',  light:true,v:TV('#fdf2f5','#ffffff','#f1d6de','#4a2b36','#9a7782','#d6487e','#f8d3de','#fbe3c4','#d6ecd9','#ecd3f0','#f3e1e7','#fdf5f7','#fff7f9','#fbe7ed','#c0392b')},
+  paper:   {name:'簡約白',  light:true,v:TV('#f4f5f7','#ffffff','#e1e4e8','#24292f','#6b7280','#2563eb','#f1dccb','#f5e8b8','#d3ecd9','#ead7f2','#e9ebee','#f6f7f9','#ffffff','#eef2f7','#c0392b')},
+};
+function applyTheme(){
+  const t=THEMES[S.theme]||THEMES.coffee,r=document.documentElement;
+  for(const k in t.v)r.style.setProperty('--'+k,t.v[k]);
+  r.style.colorScheme=t.light?'light':'dark';               // native checkboxes, date picker, scrollbars
+  $('meta[name=theme-color]').content=t.v.bg;
+  if(NATIVE)NATIVE.setTheme(t.v.bg,t.v.nav,t.v.card,t.v.text,t.v.mute,!!t.light);   // system bars + home-screen widget
+}
+// Storage: inside the Android app the whole state is one JSON file written by the native side (window.Android);
+// in a plain browser it is one localStorage key.
+// ponytail: rewrites the whole state on every change (text only = fine for years). Split per month if saves get slow.
+const NATIVE=window.Android;
+let READONLY=false;   // set when existing data could not be read, so a blank state never overwrites it
+let S=load();
+function load(){
+  let raw=null;
+  try{raw=NATIVE?NATIVE.load():localStorage.getItem(KEY);if(!raw)return DEFAULT();const s=JSON.parse(raw);if(valid(s))return{...DEFAULT(),...s}}catch(e){}
+  READONLY=true;
+  setTimeout(()=>alert('讀取資料失敗。為免覆蓋原有資料，這次開啟不會儲存任何修改。請關閉後重新開啟。'));
+  return DEFAULT();
+}
+function valid(s){return s&&typeof s==='object'&&Array.isArray(s.habits)&&Array.isArray(s.books)&&s.tpl&&['d','wo','w','m'].every(k=>Array.isArray(s.tpl[k]))&&[s.lists,s.days,s.goals].every(o=>o&&typeof o==='object')&&(s.timers===undefined||Array.isArray(s.timers))}
+function save(){
+  if(READONLY)return;
+  try{const j=JSON.stringify(S);if(!NATIVE)localStorage.setItem(KEY,j);else if(!NATIVE.save(j))throw new Error('無法寫入檔案')}
+  catch(e){alert('儲存失敗：'+e.message+'\n請到設定匯出備份。')}
+}
+applyTheme();
+if(NATIVE)save();   // first run: write the defaults so the home-screen widget has something to read
+
+const ui={tab:'today',day:TODAY(),week:TODAY(),month:TODAY().slice(0,7),hmonth:TODAY().slice(0,7),year:new Date().getFullYear(),gseg:'w',edit:null,filter:'',sheet:null,focus:null};
+
+// checklists: seeded from the template until first touched, then stored
+const listKey=(k,date)=>k+':'+(k==='d'?date:k==='m'?date.slice(0,7):monday(date));
+function getList(k,date){
+  const dow=parse(date).getDay();
+  return S.lists[listKey(k,date)]||S.tpl[k].filter(t=>k!=='d'||t.days.includes(dow)).map(t=>({id:t.id,text:t.text,done:false}));
+}
+function mutList(k,date,fn){const l=clone(getList(k,date));S.lists[listKey(k,date)]=fn(l)||l;save()}
+const EMPTY={habits:{},grat:[]};
+const dayOf=d=>S.days[d]??={habits:{},grat:[]};
+function toggleHabit(d,id){const h=dayOf(d).habits;if(h[id])delete h[id];else h[id]=true;save()}
+function goalsOf(y){
+  if(!S.goals[y]){const ys=Object.keys(S.goals).sort();S.goals[y]=(S.goals[ys[ys.length-1]]||[]).map(c=>({id:uid(),name:c.name,items:[]}))}
+  return S.goals[y];
+}
+function habitStats(ym){
+  const n=dim(ym);
+  return S.habits.map(h=>{let c=0;for(let i=1;i<=n;i++)if(S.days[`${ym}-${pad(i)}`]?.habits[h.id])c++;
+    const target=h.perMonth||n;return{h,c,target,pct:Math.min(100,Math.round(c/target*100))}});
+}
+
+// ---------- components ----------
+const STATUS=[['','N/A',''],['start','period starts','s-start'],['end','period ends','s-end']];
+const MOODS=['😄','🙂','😐','😔','😣'];
+const BSTATUS=['想讀','下一本','正在拜讀中','未完成閱讀','已讀完'];
+const BCATS=['財商｜理財','自我修為｜心身靈','兩性關係｜溝通','溝通｜關係'];
+const COLORS=['--brown','--gold','--green','--plum','--grey'];
+
+function checklist(k,date,title,color){
+  const items=getList(k,date),ed=ui.edit===k,at=`data-k="${k}" data-d="${date}"`;
+  return `<section class="card"><h2 class="bar" style="--c:var(${color})">${title}<span class="count">${items.filter(i=>i.done).length}/${items.length}</span>
+    <button class="ghost" data-a="edit" data-k="${k}">${ed?'完成':'編輯'}</button></h2>
+  <ul class="checks">${items.map(i=>`<li class="${i.done?'done':''}">${ed
+    ?`<input type="text" aria-label="項目" value="${esc(i.text)}" data-c="itemText" ${at} data-id="${i.id}"><button class="x" aria-label="刪除" data-a="delItem" ${at} data-id="${i.id}">✕</button>`
+    :`<label><input type="checkbox" data-c="tick" ${at} data-id="${i.id}" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>`}</li>`).join('')}</ul>
+  <form class="add" data-form="addItem" ${at}><input type="text" name="t" placeholder="新增項目" aria-label="新增項目" autocomplete="off"><button aria-label="新增">＋</button></form>
+  ${ed?`<button class="link" data-a="sheet" data-type="tpl" data-k="${k}">管理固定項目（自動出現在每${k==='d'?'日':k==='m'?'月':'週'}）</button>`:''}</section>`;
+}
+const nav=(a,label,sub='')=>`<div class="nav"><button class="icon" data-a="${a}" data-n="-1" aria-label="上一個">‹</button>
+  <button class="label" data-a="${a}" data-n="0">${label}${sub?`<small>${sub}</small>`:''}</button>
+  <button class="icon" data-a="${a}" data-n="1" aria-label="下一個">›</button></div>`;
+
+const VIEWS={
+today(){
+  const d=ui.day,x=S.days[d]||EMPTY,isToday=d===TODAY(),ed=ui.edit==='g';
+  return `<div class="nav"><button class="icon" data-a="day" data-n="-1" aria-label="前一日">‹</button>
+    <button class="label" data-a="pick">${md(d)} 星期${WD[parse(d).getDay()]} ${isToday?'<span class="pill">今日</span>':''}<small>${d.slice(0,4)}・點擊選擇日期</small></button>
+    <input type="date" id="dp" value="${d}" data-c="date" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;width:1px;min-height:0;height:1px;padding:0">
+    <button class="icon" data-a="day" data-n="1" aria-label="後一日">›</button></div>
+  ${isToday?'':'<p style="text-align:center;margin:-6px 0 12px"><button class="ghost" data-a="day" data-n="0">回到今日</button></p>'}
+  ${checklist('d',d,'每日待辦','--brown')}
+  <section class="card"><h2 class="bar" style="--c:var(--gold)">習慣打卡<span class="count">${S.habits.filter(h=>x.habits[h.id]).length}/${S.habits.length}</span></h2>
+    <div class="chips">${S.habits.map(h=>`<button data-a="habit" data-d="${d}" data-id="${h.id}" aria-pressed="${!!x.habits[h.id]}"><b>${esc(h.emoji)}</b>${esc(h.name)}</button>`).join('')}</div></section>
+  <section class="card"><h2 class="bar">今日紀錄</h2>
+    <label class="field" style="margin-top:0">今天做的 treatment<input type="text" data-c="dayField" data-field="treatment" value="${esc(x.treatment)}" placeholder="例如：collagen、mud mask"></label>
+    <div class="field">狀態<div class="opts">${STATUS.map(([v,t,c])=>`<button class="${c}" data-a="dayOpt" data-field="status" data-v="${v}" aria-pressed="${(x.status||'')===v}">${t}</button>`).join('')}</div></div>
+    <div class="field">心情<div class="opts">${MOODS.map(m=>`<button class="mood" data-a="dayOpt" data-field="mood" data-v="${m}" aria-pressed="${x.mood===m}" aria-label="心情 ${m}">${m}</button>`).join('')}</div></div>
+    <label class="field">金句<textarea data-c="dayField" data-field="quote" placeholder="今天想記住的一句話">${esc(x.quote)}</textarea></label></section>
+  <section class="card"><h2 class="bar" style="--c:var(--green)">成功與感恩小記錄<span class="count">${x.grat.length}</span>
+    <button class="ghost" data-a="edit" data-k="g">${ed?'完成':'編輯'}</button></h2>
+    <ul class="bullets">${x.grat.map((g,i)=>`<li>${ed
+      ?`<input class="grow" type="text" aria-label="成功或感恩" value="${esc(g)}" data-c="gratText" data-i="${i}"><button class="x" aria-label="刪除" data-a="delGrat" data-i="${i}">✕</button>`
+      :`<span>${esc(g)}</span>`}</li>`).join('')}</ul>
+    <form class="add" data-form="addGrat"><input type="text" name="t" placeholder="成功…／感恩…" aria-label="新增成功或感恩" autocomplete="off"><button aria-label="新增">＋</button></form></section>`;
+},
+habits(){
+  const m=ui.hmonth,n=dim(m),st=habitStats(m),today=TODAY();
+  const avg=st.length?Math.round(st.reduce((a,s)=>a+s.pct,0)/st.length):0;
+  const dots={start:'#d26a9c',end:'#4caf7d'};
+  return nav('hmonth',`${m.slice(0,4)} 年 ${+m.slice(5)} 月`)+
+  `<section class="card"><h2 class="bar" style="--c:var(--brown)">每月目標<span class="count">平均執行度 ${avg}%</span>
+     <button class="ghost" data-a="sheet" data-type="habits">管理</button></h2>
+   ${st.map(({h,c,target,pct})=>`<div class="hstat"><span class="em">${esc(h.emoji)}</span><div class="grow"><b>${esc(h.name)}</b><small>${esc(h.how)}</small><div class="pbar"><i style="width:${pct}%"></i></div></div>
+     <span class="num">${c}/${target}<small>${pct}%</small></span></div>`).join('')||'<p class="empty">尚未有習慣，點擊「管理」新增。</p>'}</section>
+  <section class="card"><h2 class="bar" style="--c:var(--gold)">Daily Tracker</h2><div class="gridwrap"><table class="grid">
+   <thead><tr><th><small>日期</small></th>${S.habits.map(h=>`<th>${esc(h.emoji)}<small>${esc(h.name)}</small></th>`).join('')}</tr></thead><tbody>
+   ${Array.from({length:n},(_,i)=>{const d=`${m}-${pad(i+1)}`,x=S.days[d]||EMPTY;
+     return `<tr class="${d===today?'now':''}"><th><button data-a="goDay" data-d="${d}" aria-label="${md(d)} 詳情">${i+1} <small>${WD[parse(d).getDay()]}</small>${dots[x.status]?`<i class="dot" style="background:${dots[x.status]}"></i>`:''}</button></th>
+     ${S.habits.map(h=>`<td><input type="checkbox" aria-label="${md(d)} ${esc(h.name)}" data-c="habit" data-d="${d}" data-id="${h.id}" ${x.habits[h.id]?'checked':''}></td>`).join('')}</tr>`}).join('')}
+   </tbody></table></div><p class="mute" style="font-size:13px;margin:10px 0 0">點擊日期可查看當日 treatment、狀態、心情和金句。</p></section>`;
+},
+goals(){
+  const seg=`<div class="seg">${[['w','本週'],['m','本月'],['y','年度']].map(([v,t])=>`<button data-a="gseg" data-v="${v}" aria-pressed="${ui.gseg===v}">${t}</button>`).join('')}</div>`;
+  if(ui.gseg==='w'){
+    const mon=monday(ui.week),sun=addDays(mon,6),cur=mon===monday(TODAY());
+    return seg+nav('week',`${md(mon)} – ${md(sun)}`,cur?'本週':mon.slice(0,4))+
+      checklist('wo',mon,'Weekly Output','--gold')+checklist('w',mon,'Weekly To-Do','--gold')+
+      `<section class="card"><h2 class="bar" style="--c:var(--brown)">本週每日概覽</h2>${Array.from({length:7},(_,i)=>{const d=addDays(mon,i),l=getList('d',d),x=S.days[d]||EMPTY;
+        return `<button class="dayrow" data-a="goDay" data-d="${d}"><b>${WD[parse(d).getDay()]}　${+d.slice(5,7)}/${+d.slice(8)}</b><span class="grow mute">待辦 ${l.filter(i=>i.done).length}/${l.length}・感恩 ${x.grat.length}</span><span class="mute">›</span></button>`}).join('')}</section>`;
+  }
+  if(ui.gseg==='m'){const m=ui.month;
+    return seg+nav('month',`${m.slice(0,4)} 年 ${+m.slice(5)} 月`,m===TODAY().slice(0,7)?'本月':'')+checklist('m',m+'-01','Monthly To-Do','--green');
+  }
+  const y=ui.year,ed=ui.edit==='y',g=goalsOf(y);
+  return seg+nav('year',`${y} 年度目標`)+
+    `<p style="text-align:right;margin:-6px 0 8px"><button class="ghost" data-a="edit" data-k="y">${ed?'完成':'編輯分類和項目'}</button></p>`+
+    g.map((c,ci)=>`<section class="card"><h2 class="bar" style="--c:var(${COLORS[ci%COLORS.length]})">${ed
+        ?`<input type="text" aria-label="分類名稱" value="${esc(c.name)}" data-c="catName" data-id="${c.id}"><button class="x" aria-label="刪除分類" data-a="delCat" data-id="${c.id}">✕</button>`
+        :`${esc(c.name)}<span class="count">${c.items.filter(i=>i.done).length}/${c.items.length}</span>`}</h2>
+      <ul class="checks">${c.items.map(i=>`<li class="${i.done?'done':''}">${ed
+        ?`<input type="text" aria-label="目標" value="${esc(i.text)}" data-c="goalText" data-cat="${c.id}" data-id="${i.id}"><button class="x" aria-label="刪除" data-a="delGoal" data-cat="${c.id}" data-id="${i.id}">✕</button>`
+        :`<label><input type="checkbox" data-c="goalTick" data-cat="${c.id}" data-id="${i.id}" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>`}</li>`).join('')}</ul>
+      <form class="add" data-form="addGoal" data-id="${c.id}"><input type="text" name="t" placeholder="新增目標" aria-label="新增目標" autocomplete="off"><button aria-label="新增">＋</button></form></section>`).join('')+
+    `<form class="add" data-form="addCat"><input type="text" name="t" placeholder="新增分類，例如：財務" aria-label="新增分類" autocomplete="off"><button aria-label="新增">＋</button></form>`;
+},
+timers(){
+  const today=TODAY(),list=S.timers.map(t=>({t,...timerInfo(t,today)}));
+  const card=({t,due,left,since})=>`<div class="timer"><button class="tname" data-a="sheet" data-type="timer" data-id="${t.id}">${due?'⏳':'⏱'} ${esc(t.name)}</button>
+    <p class="tline ${due?(left<0?'over':left<=7?'soon':''):''}">${due
+      ?`下次：${due.replaceAll('-','/')}<br>${left<0?`已過期 ${-left} 日`:left===0?'今日到期':`剩 ${left} 日`}`
+      :`已 ${since} 日未做`}</p>
+    <button class="btn small" data-a="timerDone" data-id="${t.id}">已完成</button></div>`;
+  const order=(a,b)=>(a.due?0:1)-(b.due?0:1)||(a.due?a.left-b.left:b.since-a.since);   // countdowns by urgency, then longest-ago first
+  const soon=list.filter(x=>x.due&&x.left<=7).sort(order);
+  const cats=[...new Set(list.map(x=>x.t.cat||'未分類'))];
+  return `<p><button class="btn primary" style="width:100%" data-a="sheet" data-type="timer">＋ 新增項目</button></p>`+
+    (list.length?`<section class="card"><h2 class="bar" style="--c:var(--plum)">7 日內到期<span class="count">${soon.length}</span></h2>
+      ${soon.length?`<div class="timers">${soon.map(card).join('')}</div>`:'<p class="mute" style="margin:6px 2px;font-size:14px">未來 7 日沒有到期項目。</p>'}</section>`+
+    cats.map((c,i)=>{const items=list.filter(x=>(x.t.cat||'未分類')===c).sort(order);
+      return `<section class="card"><h2 class="bar" style="--c:var(${COLORS[i%COLORS.length]})">${esc(c)}<span class="count">${items.length}</span></h2><div class="timers">${items.map(card).join('')}</div></section>`}).join('')
+    :'<p class="empty">還沒有項目。<br>記下換濾芯、換床單、刷廁所這類小事，看看多久沒做。</p>');
+},
+books(){
+  const list=S.books.filter(b=>!ui.filter||b.status===ui.filter);
+  return `<div class="filters"><button data-a="filter" data-v="" aria-pressed="${!ui.filter}">全部 ${S.books.length}</button>
+    ${BSTATUS.map(s=>`<button data-a="filter" data-v="${s}" aria-pressed="${ui.filter===s}">${s} ${S.books.filter(b=>b.status===s).length}</button>`).join('')}</div>
+  <p><button class="btn primary" style="width:100%" data-a="sheet" data-type="book">＋ 新增書本</button></p>
+  ${list.map(b=>`<button class="card book" data-a="sheet" data-type="book" data-id="${b.id}"><h3>${esc(b.title)}</h3><small>${esc(b.author)}</small><div>
+     ${b.cat?`<span class="tag">${esc(b.cat)}</span>`:''}<span class="tag t${BSTATUS.indexOf(b.status)}">${esc(b.status)}</span>${b.rating?`<span class="tag">${'★'.repeat(b.rating)}</span>`:''}</div>
+     ${b.note?`<p class="note">${esc(b.note)}</p>`:''}</button>`).join('')||`<p class="empty">${S.books.length?'此狀態下沒有書本。':'還沒有書本。<br>記下看過的書、內容重點和感想。'}</p>`}`;
+},
+review(){
+  const ds=Object.keys(S.days).filter(k=>S.days[k].grat.length||S.days[k].quote).sort().reverse();
+  let last='';
+  return ds.map(d=>{const x=S.days[d],m=d.slice(0,7),head=m!==last?`<h2 class="month">${m.slice(0,4)} 年 ${+m.slice(5)} 月</h2>`:'';last=m;
+    return head+`<section class="card"><button class="dayrow" data-a="goDay" data-d="${d}" style="min-height:36px"><b style="width:auto">${md(d)} 星期${WD[parse(d).getDay()]}</b><span class="grow">${x.mood||''}</span><span class="mute">›</span></button>
+      ${x.quote?`<p class="quote">${esc(x.quote)}</p>`:''}<ul class="bullets">${x.grat.map(g=>`<li><span>${esc(g)}</span></li>`).join('')}</ul></section>`}).join('')
+    ||'<p class="empty">還沒有紀錄。<br>在「今日」寫下成功與感恩的事，這裡會按日期整理。</p>';
+}};
+const TITLES={today:'今日',habits:'習慣養成',goals:'目標與計畫',timers:'生活小事',books:'博覽群書',review:'成功與感恩'};
+
+const shead=t=>`<div class="shead"><h2>${t}</h2><button class="icon" data-a="close" aria-label="關閉">✕</button></div>`;
+const SHEETS={
+settings:()=>shead('設定')+`<h3 class="sub" style="margin-top:0">主題顏色</h3>
+  <div class="themes">${Object.entries(THEMES).map(([id,t])=>`<button data-a="theme" data-v="${id}" aria-pressed="${(THEMES[S.theme]?S.theme:'coffee')===id}" style="background:${t.v.bg};color:${t.v.text};border-color:${t.v.line}">
+    <i style="background:${t.v.card}">${['blue','brown','green'].map(k=>`<b style="background:${t.v[k]}"></b>`).join('')}</i>${t.name}</button>`).join('')}</div>
+  ${NATIVE?'<p class="mute" style="font-size:13px;margin:10px 0 0">桌面小工具：長按桌面空白位置 → 小工具 → 生活手帳，可顯示今日待辦，顏色跟隨主題。</p>':''}
+  <h3 class="sub">管理</h3><div class="menu">
+  <button class="btn" data-a="sheet" data-type="habits">管理習慣</button>
+  <button class="btn" data-a="sheet" data-type="tpl" data-k="d">每日固定待辦</button>
+  <button class="btn" data-a="sheet" data-type="tpl" data-k="wo">每週固定 Weekly Output</button>
+  <button class="btn" data-a="sheet" data-type="tpl" data-k="w">每週固定 Weekly To-Do</button>
+  <button class="btn" data-a="sheet" data-type="tpl" data-k="m">每月固定 Monthly To-Do</button>
+  <button class="btn" data-a="export">匯出備份</button>
+  <label class="btn" style="display:flex;align-items:center">匯入備份<input type="file" accept="application/json,.json" data-c="import" hidden></label>
+  <p class="mute" style="font-size:13px;margin:4px 0 0">資料只儲存在這部裝置。建議定期匯出備份。</p></div>`,
+tpl:({k})=>shead({d:'每日固定待辦',wo:'每週固定 Weekly Output',w:'每週固定 Weekly To-Do',m:'每月固定 Monthly To-Do'}[k])+
+  `<p class="mute" style="font-size:13px;margin:0 0 8px">修改只影響尚未填寫的${k==='d'?'日子':k==='m'?'月份':'星期'}。</p>
+  ${S.tpl[k].map(t=>`<div class="trow"><div class="row"><input class="grow" type="text" aria-label="項目" value="${esc(t.text)}" data-c="tplText" data-k="${k}" data-id="${t.id}"><button class="x" aria-label="刪除" data-a="tplDel" data-k="${k}" data-id="${t.id}">✕</button></div>
+    ${k==='d'?`<div class="days">${[1,2,3,4,5,6,0].map(n=>`<button data-a="tplDay" data-id="${t.id}" data-n="${n}" aria-pressed="${t.days.includes(n)}" aria-label="星期${WD[n]}">${WD[n]}</button>`).join('')}</div>`:''}</div>`).join('')}
+  <form class="add" data-form="tplAdd" data-k="${k}"><input type="text" name="t" placeholder="新增固定項目" aria-label="新增固定項目" autocomplete="off"><button aria-label="新增">＋</button></form>`,
+habits:()=>shead('管理習慣')+S.habits.map(h=>`<div class="trow"><div class="row">
+    <input type="text" style="width:56px;text-align:center" aria-label="圖示" value="${esc(h.emoji)}" data-c="habitField" data-field="emoji" data-id="${h.id}">
+    <input class="grow" type="text" aria-label="習慣名稱" value="${esc(h.name)}" data-c="habitField" data-field="name" data-id="${h.id}">
+    <button class="x" aria-label="刪除" data-a="habitDel" data-id="${h.id}">✕</button></div>
+    <div class="row" style="margin-top:8px"><input class="grow" type="text" aria-label="執行方式" placeholder="執行方式" value="${esc(h.how)}" data-c="habitField" data-field="how" data-id="${h.id}">
+    <input type="number" min="1" max="31" style="width:110px" aria-label="每月目標次數" placeholder="每日" value="${h.perMonth||''}" data-c="habitField" data-field="perMonth" data-id="${h.id}"></div></div>`).join('')+
+  `<p class="mute" style="font-size:13px">右邊數字是每月目標次數，留空代表每日一次。</p>
+  <form class="add" data-form="habitAdd"><input type="text" name="t" placeholder="新增習慣" aria-label="新增習慣" autocomplete="off"><button aria-label="新增">＋</button></form>`,
+timer:({id})=>{const t=S.timers.find(t=>t.id===id)||{start:TODAY(),history:[]};
+  return shead(id?'編輯項目':'新增項目')+`<form data-form="timer" data-id="${id||''}">
+  <label class="field">名稱<input type="text" name="name" required value="${esc(t.name)}"></label>
+  <label class="field">分類<input type="text" name="cat" list="tcats" value="${esc(t.cat)}" placeholder="例如：浴室"></label>
+  <datalist id="tcats">${[...new Set(['廚房','浴室','臥室','化妝包','洗衣機',...S.timers.map(t=>t.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <label class="field">上次完成日期<input type="date" name="start" required value="${esc(t.start)}"></label>
+  <label class="field">每隔幾日做一次<input type="number" name="every" min="1" max="3650" inputmode="numeric" value="${t.every||''}" placeholder="留空表示只計算已過日數"></label>
+  <label class="field">或指定下次日期<input type="date" name="due" value="${esc(t.due)}"></label>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">填了日數或日期便倒數；兩者皆空則計算已過多少日。兩者都填時以指定日期為準。</p>
+  ${t.history.length?`<div class="field">完成紀錄（最近 20 次）<ul class="bullets">${t.history.slice(-20).reverse().map(d=>`<li><span>${d.replaceAll('-','/')}</span></li>`).join('')}</ul></div>`:''}
+  <div class="row" style="margin-top:14px"><button class="btn primary grow">儲存</button>${id?`<button type="button" class="btn danger" data-a="delTimer" data-id="${id}">刪除</button>`:''}</div></form>`},
+book:({id})=>{const b=S.books.find(b=>b.id===id)||{status:BSTATUS[0]};
+  return shead(id?'編輯書本':'新增書本')+`<form data-form="book" data-id="${id||''}">
+  <label class="field">書名<input type="text" name="title" required value="${esc(b.title)}"></label>
+  <label class="field">作者<input type="text" name="author" value="${esc(b.author)}"></label>
+  <label class="field">分類<input type="text" name="cat" list="cats" value="${esc(b.cat)}"></label>
+  <datalist id="cats">${[...new Set([...BCATS,...S.books.map(b=>b.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="row"><label class="field grow">狀態<select name="status">${BSTATUS.map(s=>`<option ${s===b.status?'selected':''}>${s}</option>`).join('')}</select></label>
+  <label class="field grow">評分<select name="rating">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${n===(b.rating||0)?'selected':''}>${n?'★'.repeat(n):'未評分'}</option>`).join('')}</select></label></div>
+  <label class="field">讀完日期<input type="date" name="finished" value="${esc(b.finished)}"></label>
+  <label class="field">內容重點和感想<textarea name="note" rows="8">${esc(b.note)}</textarea></label>
+  <div class="row" style="margin-top:14px"><button class="btn primary grow">儲存</button>${id?`<button type="button" class="btn danger" data-a="delBook" data-id="${id}">刪除</button>`:''}</div></form>`}
+};
+
+// ---------- actions ----------
+const step=(cur,n,today,add)=>+n?add(cur,+n):today;
+const without=(arr,id)=>arr.filter(i=>i.id!==id);
+const A={ // click; return false = no re-render
+  tab:d=>{ui.tab=d.v;ui.edit=null;scrollTo(0,0)},
+  day:d=>{ui.day=step(ui.day,d.n,TODAY(),addDays)},
+  week:d=>{ui.week=step(ui.week,d.n*7,TODAY(),addDays)},
+  month:d=>{ui.month=step(ui.month,d.n,TODAY().slice(0,7),addMonths)},
+  hmonth:d=>{ui.hmonth=step(ui.hmonth,d.n,TODAY().slice(0,7),addMonths)},
+  year:d=>{ui.year=+d.n?ui.year+ +d.n:new Date().getFullYear()},
+  pick:()=>{const p=$('#dp');try{p.showPicker()}catch(e){p.focus()}return false},
+  goDay:d=>{ui.day=d.d;ui.tab='today';ui.edit=null;scrollTo(0,0)},
+  gseg:d=>{ui.gseg=d.v;ui.edit=null},
+  edit:d=>{ui.edit=ui.edit===d.k?null:d.k},
+  filter:d=>{ui.filter=d.v},
+  theme:d=>{S.theme=d.v;save();applyTheme()},
+  sheet:d=>{ui.sheet={type:d.type,k:d.k,id:d.id}},
+  close:()=>{ui.sheet=null},
+  delItem:d=>mutList(d.k,d.d,l=>without(l,d.id)),
+  habit:d=>toggleHabit(d.d,d.id),
+  dayOpt:d=>{const x=dayOf(ui.day);x[d.field]=x[d.field]===d.v?'':d.v;save()},
+  delGrat:d=>{dayOf(ui.day).grat.splice(+d.i,1);save()},
+  delCat:d=>{const c=goalsOf(ui.year).find(c=>c.id===d.id);if(c.items.length&&!confirm(`刪除分類「${c.name}」和裡面 ${c.items.length} 個目標？`))return false;S.goals[ui.year]=without(goalsOf(ui.year),d.id);save()},
+  delGoal:d=>{const c=goalsOf(ui.year).find(c=>c.id===d.cat);c.items=without(c.items,d.id);save()},
+  tplDel:d=>{S.tpl[d.k]=without(S.tpl[d.k],d.id);save()},
+  tplDay:d=>{const t=S.tpl.d.find(t=>t.id===d.id),n=+d.n;t.days=t.days.includes(n)?t.days.filter(x=>x!==n):[...t.days,n];save()},
+  habitDel:d=>{const h=S.habits.find(h=>h.id===d.id);if(!confirm(`刪除習慣「${h.name}」？過往打卡紀錄不會再顯示。`))return false;S.habits=without(S.habits,d.id);save()},
+  delBook:d=>{if(!confirm('刪除這本書和筆記？'))return false;S.books=without(S.books,d.id);save();ui.sheet=null},
+  timerDone:d=>{const t=S.timers.find(t=>t.id===d.id);if(!confirm(`標記「${t.name}」今日已完成？`))return false;
+    const fixedOnly=t.due&&!t.every;t.history.push(TODAY());t.start=TODAY();t.due='';save();
+    if(fixedOnly)ui.sheet={type:'timer',id:t.id}},   // one-off date: ask for the next date instead of silently becoming a count-up
+  delTimer:d=>{if(!confirm('刪除這個項目和完成紀錄？'))return false;S.timers=without(S.timers,d.id);save();ui.sheet=null},
+  export:()=>{const j=JSON.stringify(S,null,1),name=`生活手帳-${TODAY()}.json`;
+    if(NATIVE)NATIVE.exportBackup(j,name);   // WebView cannot download blobs; the native side opens a "save as" picker
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;a.click()}
+    return false},
+};
+const C={ // change; text fields save without re-render so focus is kept
+  tick:(d,el)=>mutList(d.k,d.d,l=>{const i=l.find(i=>i.id===d.id);if(i)i.done=el.checked}),
+  itemText:(d,el)=>{const v=el.value.trim();if(v)mutList(d.k,d.d,l=>{const i=l.find(i=>i.id===d.id);if(i)i.text=v});return false},
+  habit:d=>toggleHabit(d.d,d.id),
+  dayField:(d,el)=>{dayOf(ui.day)[d.field]=el.value.trim();save();return false},
+  gratText:(d,el)=>{const v=el.value.trim();if(v){dayOf(ui.day).grat[+d.i]=v;save()}return false},
+  date:(d,el)=>{if(el.value)ui.day=el.value},
+  goalTick:(d,el)=>{goalsOf(ui.year).find(c=>c.id===d.cat).items.find(i=>i.id===d.id).done=el.checked;save()},
+  goalText:(d,el)=>{const v=el.value.trim();if(v){goalsOf(ui.year).find(c=>c.id===d.cat).items.find(i=>i.id===d.id).text=v;save()}return false},
+  catName:(d,el)=>{const v=el.value.trim();if(v){goalsOf(ui.year).find(c=>c.id===d.id).name=v;save()}return false},
+  tplText:(d,el)=>{const v=el.value.trim();if(v){S.tpl[d.k].find(t=>t.id===d.id).text=v;save()}return false},
+  habitField:(d,el)=>{const h=S.habits.find(h=>h.id===d.id),v=el.value.trim();
+    if(d.field==='perMonth')h.perMonth=Math.min(31,Math.max(0,parseInt(v)||0))||undefined;else if(v||d.field==='how')h[d.field]=v;save();return false},
+  import:(d,el)=>{const f=el.files[0];if(!f)return false;const r=new FileReader();
+    r.onload=()=>{let s;try{s=JSON.parse(r.result)}catch(e){}
+      if(!valid(s))return alert('這不是有效的備份檔案。');
+      if(!confirm('匯入會取代現有的全部資料，確定繼續？'))return;
+      S={...DEFAULT(),...s};READONLY=false;save();applyTheme();ui.sheet=null;render()};
+    r.readAsText(f);return false},
+};
+const F={ // single-input "add" forms
+  addItem:(d,v)=>{mutList(d.k,d.d,l=>{l.push({id:uid(),text:v,done:false})});return `form[data-form=addItem][data-k="${d.k}"] input`},
+  addGrat:(d,v)=>{dayOf(ui.day).grat.push(v);save();return 'form[data-form=addGrat] input'},
+  addGoal:(d,v)=>{goalsOf(ui.year).find(c=>c.id===d.id).items.push({id:uid(),text:v,done:false});save();return `form[data-form=addGoal][data-id="${d.id}"] input`},
+  addCat:(d,v)=>{goalsOf(ui.year).push({id:uid(),name:v,items:[]});save()},
+  tplAdd:(d,v)=>{S.tpl[d.k].push({id:uid(),text:v,days:[0,1,2,3,4,5,6]});save();return 'form[data-form=tplAdd] input'},
+  habitAdd:(d,v)=>{S.habits.push({id:uid(),emoji:'⭐',name:v,how:''});save()},
+};
+document.addEventListener('click',e=>{
+  if(e.target.id==='sheet'){ui.sheet=null;return render()}          // tap on backdrop
+  const t=e.target.closest('[data-a]');if(t&&A[t.dataset.a](t.dataset,t)!==false)render();
+});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-c]');if(t&&C[t.dataset.c](t.dataset,t)!==false)render()});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,d=f.dataset;
+  if(d.form==='book'){
+    const v=Object.fromEntries(new FormData(f)),b=S.books.find(b=>b.id===d.id)||(S.books.unshift({id:uid()}),S.books[0]);
+    Object.assign(b,{title:v.title.trim(),author:v.author.trim(),cat:v.cat.trim(),status:v.status,rating:+v.rating,finished:v.finished,note:v.note.trim()});
+    save();ui.sheet=null;
+  }else if(d.form==='timer'){
+    const v=Object.fromEntries(new FormData(f)),t=S.timers.find(t=>t.id===d.id)||(S.timers.push({id:uid(),history:[]}),S.timers[S.timers.length-1]);
+    Object.assign(t,{name:v.name.trim(),cat:v.cat.trim(),start:v.start||TODAY(),every:Math.min(3650,Math.max(0,parseInt(v.every)||0))||'',due:v.due});
+    save();ui.sheet=null;
+  }else{const v=f.elements.t.value.trim();if(!v)return;ui.focus=F[d.form](d,v)}
+  render();
+});
+// Esc / Android back. The event is async, so ignore it if another sheet was opened before it arrived.
+$('#sheet').addEventListener('close',e=>{if(ui.sheet&&!e.target.open){ui.sheet=null;render()}});
+
+function render(){
+  $('#title').textContent=TITLES[ui.tab];
+  $('#view').innerHTML=VIEWS[ui.tab]();
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===ui.tab?'page':'false'));
+  const dlg=$('#sheet');
+  if(ui.sheet){$('#sheetBody').innerHTML=SHEETS[ui.sheet.type](ui.sheet);if(!dlg.open)dlg.showModal()}
+  else if(dlg.open)dlg.close();
+  if(ui.focus){$(ui.focus)?.focus();ui.focus=null}
+}
+
+// open index.html?test to run; result shows in the page title
+function selfTest(){
+  const eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(`${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`)};
+  eq(monday('2026-11-11'),'2026-11-09','monday of a Wednesday');
+  eq(monday('2026-11-15'),'2026-11-09','Sunday belongs to the week that started Monday');
+  eq(addDays('2026-12-31',1),'2027-01-01','year rollover');
+  eq(addMonths('2026-12',1),'2027-01','month rollover');
+  eq(dim('2028-02'),29,'leap February');
+  const keep=S;S=DEFAULT();
+  S.tpl.d=[{id:'a',text:'weekday',days:[1,2,3,4,5]},{id:'b',text:'sunday',days:[0]}];
+  eq(getList('d','2026-11-11').map(i=>i.id),['a'],'template filtered by weekday');
+  eq(getList('d','2026-11-15').map(i=>i.id),['b'],'template on Sunday');
+  const store=localStorage.getItem(KEY);
+  mutList('d','2026-11-11',l=>{l[0].done=true});S.tpl.d=[];
+  eq(getList('d','2026-11-11')[0].done,true,'touched day is stored and survives template edits');
+  eq(getList('d','2026-11-12'),[],'untouched day follows the template');
+  S.habits=[{id:'x',name:'x',perMonth:2}];S.days={'2026-11-01':{habits:{x:true},grat:[]},'2026-11-02':{habits:{x:true},grat:[]},'2026-11-03':{habits:{x:true},grat:[]},'2026-12-01':{habits:{x:true},grat:[]}};
+  eq(habitStats('2026-11').map(s=>[s.c,s.target,s.pct]),[[3,2,100]],'habit stats count one month and cap at 100%');
+  eq(timerInfo({start:'2026-11-01',every:30,due:''},'2026-11-11'),{due:'2026-12-01',left:20},'countdown from interval');
+  eq(timerInfo({start:'2026-11-01',every:30,due:'2026-11-05'},'2026-11-11'),{due:'2026-11-05',left:-6},'fixed date wins and can be overdue');
+  eq(timerInfo({start:'2026-10-31',every:'',due:''},'2026-11-11'),{since:11},'count-up');
+  eq(valid({...DEFAULT(),timers:{}}),false,'reject backup with broken timers');
+  eq(valid({habits:[]}),false,'reject malformed backup');eq(valid(DEFAULT()),true,'accept a full backup');
+  S=keep;store===null?localStorage.removeItem(KEY):localStorage.setItem(KEY,store);
+  return 'selfTest OK';
+}
+// Android back button (called by the native side): close the sheet, else return to 今日, else let the app exit
+window.onBack=()=>{if(ui.sheet)ui.sheet=null;else if(ui.tab!=='today')ui.tab='today';else return false;render();return true};
+// App left open overnight (or reopened from the widget next day): follow the date if the user was on "today"
+let lastToday=TODAY();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||TODAY()===lastToday)return;
+  if(ui.day===lastToday)ui.day=TODAY();
+  lastToday=TODAY();render();
+});
+render();
+// Web version: offline cache + ask the browser not to clear our storage when space runs low
+if(!NATIVE&&'serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!NATIVE&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if(location.search==='?test'&&!NATIVE){let r;try{r=selfTest()}catch(e){r='selfTest FAILED: '+e.message}document.title=r;console.log(r)}
+</script>
+</body>
+</html>
